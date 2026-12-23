@@ -222,9 +222,8 @@ async function finishRun(
   runId: string,
   roomId: string,
 ): Promise<SimulationResult> {
-  const { rows } = await getPool().query<
-    SimulationColumn & { protected: boolean }
-  >(
+  // One row for each version. In Postgres, false comes before true.
+  const { rows } = await getPool().query<SimulationColumn>(
     `with sold_seats as (
        select false as protected, seat_id, count(*)::int as tickets
          from naive_tickets where run_id = $1 group by seat_id
@@ -244,22 +243,14 @@ async function finishRun(
               percentile_disc(0.95) within group (order by duration_ms) as p95
          from simulation_attempts where run_id = $1 group by protected
      )
-     select protected, attempts, refused, p50, p95,
+     select attempts, refused, p50, p95,
             coalesce(tickets, 0) as tickets, coalesce("doubleSold", 0) as "doubleSold"
-       from answers left join sales using (protected)`,
+       from answers left join sales using (protected)
+      order by protected`,
     [runId, roomId],
   );
-  const column = (isProtected: boolean): SimulationColumn => {
-    const { protected: _, ...numbers } = rows.find(
-      (row) => row.protected === isProtected,
-    )!;
-    return numbers;
-  };
-  const result: SimulationResult = {
-    finishedAt: Date.now(),
-    naive: column(false),
-    protected: column(true),
-  };
+  const [naive, safe] = rows as [SimulationColumn, SimulationColumn];
+  const result = { finishedAt: Date.now(), naive, protected: safe };
   await getPool().query(
     "update simulation_runs set status = 'finished', finished_at = now(), result = $2 where id = $1",
     [runId, result],

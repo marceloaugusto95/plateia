@@ -11,6 +11,9 @@ export type SeatInfo = {
 export const ROWS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
 export const SEATS_PER_ROW = 12;
 
+/** Per order. */
+export const MAX_SEATS = 4;
+
 export const PRICE_CENTS: Record<Zone, number> = {
   premium: 18_000,
   standard: 12_000,

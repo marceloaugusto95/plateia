@@ -1,10 +1,9 @@
 import type { PoolClient } from "pg";
 import { read, tx } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
-import { isSeatId, sortSeatIds } from "@/lib/seats";
+import { isSeatId, MAX_SEATS, sortSeatIds } from "@/lib/seats";
 
 export const HOLD_MINUTES = 10;
-export const MAX_SEATS = 4;
 
 export type OrderStatus =
   | "held"

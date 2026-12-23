@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { getPool, read } from "@/lib/db";
 import type { CheckoutState, PaymentGateway } from "@/lib/payments/types";
+import { sortSeatIds } from "@/lib/seats";
 
 /** Lets the whole purchase run without a Stripe account. No card is asked for. */
 export const simulatedGateway: PaymentGateway = {
@@ -51,6 +52,27 @@ export const simulatedGateway: PaymentGateway = {
     );
   },
 };
+
+export type SimulatedPage = {
+  roomId: string;
+  seatIds: string[];
+  amountCents: number;
+  isOpen: boolean;
+};
+
+export async function findSimulatedPage(
+  sessionId: string,
+): Promise<SimulatedPage | null> {
+  const [page] = await read<SimulatedPage>(
+    `select orders.room_id as "roomId", orders.amount_cents as "amountCents",
+            pages.status = 'open' and pages.expires_at > now() as "isOpen",
+            array(select seat_id from order_seats where order_id = orders.id) as "seatIds"
+       from simulated_checkouts as pages join orders on orders.id = pages.order_id
+      where pages.id = $1`,
+    [sessionId],
+  );
+  return page ? { ...page, seatIds: sortSeatIds(page.seatIds) } : null;
+}
 
 /** What happens when someone presses "Pay" on the simulated page. Null if it is closed. */
 export async function paySimulatedCheckout(

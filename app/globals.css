@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/*
+ * Night in the cerrado: a blue-black sky, seats that are lit while they are
+ * free, and the yellow of the ipê for what belongs to you.
+ */
+@theme {
+  --font-sans: var(--hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-poster: var(--big-shoulders), Impact, "Arial Narrow", sans-serif;
+
+  --color-night: #0d1023;
+  --color-curtain: #171b36;
+  --color-line: #3a4272;
+  --color-lit: #98a4e0;
+  --color-haze: #b1b8da;
+  --color-mist: #f0f2fc;
+  --color-ipe: #ffc42e;
+  --color-earth: #ff9472;
+
+  --animate-seat: seat 0.35s ease-out;
+  --animate-lights-out: lights-out 0.6s ease-out forwards;
+
+  @keyframes seat {
+    from {
+      scale: 0.5;
+    }
+  }
+  @keyframes lights-out {
+    to {
+      fill: #262c55;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-night);
+    color: var(--color-mist);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-mist);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}

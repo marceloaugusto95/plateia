@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { reserve, type Order } from "@/lib/orders";
 import {
+  findSimulatedPage,
   paySimulatedCheckout,
   simulatedGateway as gateway,
 } from "@/lib/payments/simulated";
@@ -60,6 +61,23 @@ describe("simulated payment page", () => {
     const [row] = await sql("select status from simulated_checkouts");
     expect(row).toEqual({ status: "refunded" });
     expect((await gateway.readCheckout(sessionId)).status).toBe("paid");
+  });
+
+  it("knows what is being paid, and whether it still can be", async () => {
+    const { sessionId } = await open();
+    const page = {
+      roomId: order.roomId,
+      seatIds: ["A1"],
+      amountCents: 18_000,
+      isOpen: true,
+    };
+    expect(await findSimulatedPage(sessionId)).toEqual(page);
+    await gateway.closeCheckout(sessionId);
+    expect(await findSimulatedPage(sessionId)).toEqual({
+      ...page,
+      isOpen: false,
+    });
+    expect(await findSimulatedPage("unknown")).toBeNull();
   });
 
   it("cannot be paid after it closes", async () => {

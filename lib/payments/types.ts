@@ -1,5 +1,7 @@
 import type { Lang } from "@/lib/lang";
 
+export type PaymentMode = "stripe" | "simulated";
+
 export type CheckoutInput = {
   orderId: string;
   /** Asking again with the same attempt gives back the same page. */
@@ -18,7 +20,7 @@ export type CheckoutState = {
 };
 
 export interface PaymentGateway {
-  readonly mode: "stripe" | "simulated";
+  readonly mode: PaymentMode;
   createCheckout(
     input: CheckoutInput,
   ): Promise<{ sessionId: string; url: string }>;

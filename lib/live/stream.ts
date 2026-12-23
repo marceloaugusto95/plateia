@@ -43,6 +43,7 @@ export function openLiveStream(
         controller.close();
       };
 
+      controller.enqueue(encoder.encode("retry: 1000\n\n"));
       const pulse = setInterval(() => send("pulse", Date.now()), pulseMs);
       const deadline = setTimeout(end, endsAfterMs);
       const leave = hub.subscribe({

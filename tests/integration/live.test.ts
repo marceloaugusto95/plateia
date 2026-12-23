@@ -248,6 +248,13 @@ describe("live stream", () => {
     await leave();
   });
 
+  it("asks the browser to come back quickly when it ends", async () => {
+    const reader = openLiveStream(hub, { roomId, buyerId: null }).getReader();
+    const { value } = await reader.read();
+    expect(new TextDecoder().decode(value)).toContain("retry: 1000\n");
+    await reader.cancel();
+  });
+
   it("stops listening when the browser goes away", async () => {
     const { messages, leave } = open();
     await eventually(() => expect(messages).toHaveLength(1));
