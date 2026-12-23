@@ -65,8 +65,8 @@ On December 23, 2026, on free plans, with the function and the database in São 
 | What                                                    | Result                                                                                  |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | From a click on one screen to the change on another one | 95 ms at the median and 141 ms at worst, in 30 changes                                  |
-| 300 buyers, in 8 runs of the simulator                  | The usual code sold 10 to 18 seats twice in each run. This site sold none twice         |
-| One attempt to buy, with 30 buyers at the same time     | 36 to 43 ms at the median and 80 to 110 ms at the 95th percentile, depending on the run |
+| 300 buyers, in 29 runs of the simulator                 | The usual code sold 4 to 20 seats twice in each run. This site sold none twice          |
+| One attempt to buy, with 30 buyers at the same time     | 35 to 43 ms at the median and 78 to 136 ms at the 95th percentile, depending on the run |
 
 ## Decisions
 
