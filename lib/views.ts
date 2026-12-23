@@ -20,6 +20,23 @@ export type OrderView = {
 
 export type TicketView = { seatId: string; code: string };
 
+export type SimulationColumn = {
+  attempts: number;
+  tickets: number;
+  refused: number;
+  /** Seats with more than one ticket. */
+  doubleSold: number;
+  /** Milliseconds per attempt. */
+  p50: number;
+  p95: number;
+};
+
+export type SimulationResult = {
+  finishedAt: number;
+  naive: SimulationColumn;
+  protected: SimulationColumn;
+};
+
 export type RoomState = {
   room: {
     id: string;
@@ -34,6 +51,8 @@ export type RoomState = {
   order: OrderView | null;
   /** Every ticket of this buyer in the room. */
   tickets: TicketView[];
+  /** The last run of the simulator in this room. */
+  simulation: SimulationResult | null;
 };
 
 export function toOrderView(order: Order): OrderView {

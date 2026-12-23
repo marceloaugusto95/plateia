@@ -3,18 +3,24 @@ import { DomainError } from "@/lib/errors";
 import { findLatestOrder } from "@/lib/orders";
 import { SEAT_IDS } from "@/lib/seats";
 import { listBuyerTickets } from "@/lib/tickets";
-import { toOrderView, type RoomState, type SeatView } from "@/lib/views";
+import {
+  toOrderView,
+  type RoomState,
+  type SeatView,
+  type SimulationResult,
+} from "@/lib/views";
 
 /** Everything a screen needs to draw the room for one buyer, or for a visitor without a cookie. */
 export async function getRoomState(
   roomId: string,
   buyerId: string | null,
 ): Promise<RoomState> {
-  const [room, seats, order, tickets] = await Promise.all([
+  const [room, seats, order, tickets, simulation] = await Promise.all([
     readRoom(roomId, buyerId),
     readSeats(roomId, buyerId),
     buyerId ? findLatestOrder(roomId, buyerId) : null,
     buyerId ? listBuyerTickets(roomId, buyerId) : [],
+    readSimulation(roomId),
   ]);
   if (!room) throw new DomainError("room_not_found");
 
@@ -29,7 +35,18 @@ export async function getRoomState(
     seats,
     order: order && toOrderView(order),
     tickets: tickets.map(({ seatId, code }) => ({ seatId, code })),
+    simulation,
   };
+}
+
+async function readSimulation(
+  roomId: string,
+): Promise<SimulationResult | null> {
+  const [run] = await read<{ result: SimulationResult }>(
+    "select result from simulation_runs where room_id = $1 and status = 'finished'",
+    [roomId],
+  );
+  return run?.result ?? null;
 }
 
 async function readRoom(roomId: string, buyerId: string | null) {
