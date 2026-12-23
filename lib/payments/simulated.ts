@@ -1,0 +1,66 @@
+import { randomBytes } from "node:crypto";
+import { getPool, read } from "@/lib/db";
+import type { CheckoutState, PaymentGateway } from "@/lib/payments/types";
+
+/** Lets the whole purchase run without a Stripe account. No card is asked for. */
+export const simulatedGateway: PaymentGateway = {
+  mode: "simulated",
+
+  async createCheckout({ orderId, attempt, expiresAt, origin }) {
+    const { rows } = await getPool().query<{ id: string }>(
+      `insert into simulated_checkouts (id, order_id, attempt, expires_at)
+       values ($1, $2, $3, $4)
+       on conflict (order_id, attempt) do update set attempt = excluded.attempt
+       returning id`,
+      [
+        `sim_${randomBytes(15).toString("base64url")}`,
+        orderId,
+        attempt,
+        expiresAt,
+      ],
+    );
+    const sessionId = rows[0]!.id;
+    return { sessionId, url: `${origin}/pay/${sessionId}` };
+  },
+
+  async readCheckout(sessionId) {
+    const [page] = await read<{ status: CheckoutState["status"] }>(
+      `select case
+                when status in ('paid', 'refunded') then 'paid'
+                when status = 'open' and expires_at > now() then 'open'
+                else 'expired'
+              end as status
+         from simulated_checkouts where id = $1`,
+      [sessionId],
+    );
+    const status = page?.status ?? "expired";
+    return { status, paymentId: status === "paid" ? sessionId : null };
+  },
+
+  async closeCheckout(sessionId) {
+    await getPool().query(
+      "update simulated_checkouts set status = 'expired' where id = $1 and status = 'open'",
+      [sessionId],
+    );
+  },
+
+  async refund({ paymentId }) {
+    await getPool().query(
+      "update simulated_checkouts set status = 'refunded' where id = $1 and status = 'paid'",
+      [paymentId],
+    );
+  },
+};
+
+/** What happens when someone presses "Pay" on the simulated page. Null if it is closed. */
+export async function paySimulatedCheckout(
+  sessionId: string,
+): Promise<{ orderId: string; paymentId: string } | null> {
+  const { rows } = await getPool().query<{ orderId: string }>(
+    `update simulated_checkouts set status = 'paid'
+      where id = $1 and status = 'open' and expires_at > now()
+      returning order_id as "orderId"`,
+    [sessionId],
+  );
+  return rows[0] ? { ...rows[0], paymentId: sessionId } : null;
+}

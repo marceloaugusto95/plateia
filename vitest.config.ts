@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { WORKERS } from "./tests/integration/test-database";
+import { WORKERS } from "./tests/integration/test-database.ts";
 
 export default defineConfig({
   resolve: { alias: { "@": import.meta.dirname } },

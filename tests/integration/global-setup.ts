@@ -1,6 +1,10 @@
 import pg from "pg";
 import { migrate } from "../../scripts/migrate.ts";
-import { testDatabaseUrl, workerDatabaseUrl, WORKERS } from "./test-database";
+import {
+  testDatabaseUrl,
+  workerDatabaseUrl,
+  WORKERS,
+} from "./test-database.ts";
 
 export default async function setup() {
   const client = new pg.Client({ connectionString: testDatabaseUrl() });

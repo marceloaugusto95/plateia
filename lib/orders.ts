@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { tx } from "@/lib/db";
+import { read, tx } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
 import { isSeatId, sortSeatIds } from "@/lib/seats";
 
@@ -23,7 +23,9 @@ export type Order = {
   seatIds: string[];
   amountCents: number;
   holdExpiresAt: Date;
+  checkoutSessionId: string | null;
   checkoutUrl: string | null;
+  paymentId: string | null;
 };
 
 type ReserveInput = {
@@ -33,14 +35,16 @@ type ReserveInput = {
   source?: "visitor" | "simulation";
 };
 
-export const ORDER_COLUMNS = `
+const ORDER_COLUMNS = `
   orders.id,
   orders.room_id as "roomId",
   orders.buyer_id as "buyerId",
   orders.status,
   orders.amount_cents as "amountCents",
   orders.hold_expires_at as "holdExpiresAt",
+  orders.checkout_session_id as "checkoutSessionId",
   orders.checkout_url as "checkoutUrl",
+  orders.payment_id as "paymentId",
   array(select seat_id from order_seats where order_id = orders.id) as "seatIds"`;
 
 /**
@@ -77,6 +81,38 @@ export async function reserve(input: ReserveInput): Promise<Order> {
     await holdSeats(client, order);
     return order;
   });
+}
+
+export async function findOrder(id: string): Promise<Order | null> {
+  const [order] = await read<Order>(
+    `select ${ORDER_COLUMNS} from orders where id = $1`,
+    [id],
+  );
+  return order ? withSortedSeats(order) : null;
+}
+
+export async function lockOrder(
+  client: PoolClient,
+  id: string,
+): Promise<Order | null> {
+  const { rows } = await client.query<Order>(
+    `select ${ORDER_COLUMNS} from orders where id = $1 for update`,
+    [id],
+  );
+  return rows[0] ? withSortedSeats(rows[0]) : null;
+}
+
+/** Locks the seats that still belong to the order and says which ones they are. */
+export async function lockSeats(
+  client: PoolClient,
+  orderId: string,
+): Promise<string[]> {
+  const { rows } = await client.query<{ seatId: string }>(
+    `select seat_id as "seatId" from seats
+      where order_id = $1 order by seat_id for update`,
+    [orderId],
+  );
+  return rows.map((seat) => seat.seatId);
 }
 
 function isValidChoice(seatIds: string[]): boolean {
@@ -199,6 +235,6 @@ export async function setStatus(
   ]);
 }
 
-export function withSortedSeats(order: Order): Order {
+function withSortedSeats(order: Order): Order {
   return { ...order, seatIds: sortSeatIds(order.seatIds) };
 }

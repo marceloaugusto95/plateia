@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sql, useCleanDatabase } from "./helpers";
+import { sql, startWithCleanDatabase } from "./helpers";
 
 async function insertRoom(id: string) {
   await sql(
@@ -30,7 +30,7 @@ const insertTicket = (code: string, seatId: string, orderId: string) =>
   );
 
 describe("schema", () => {
-  useCleanDatabase();
+  startWithCleanDatabase();
 
   it("refuses a second ticket for the same seat", async () => {
     await insertRoom("room");

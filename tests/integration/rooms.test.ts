@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRoom, enterRoom, findRoom, ROOM_LIMIT } from "@/lib/rooms";
-import { sql, useCleanDatabase } from "./helpers";
+import { sql, startWithCleanDatabase } from "./helpers";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -26,7 +26,7 @@ const exists = async (id: string) =>
   (await sql("select 1 from rooms where id = $1", [id])).length === 1;
 
 describe("rooms", () => {
-  useCleanDatabase();
+  startWithCleanDatabase();
 
   it("opens with 96 free seats at their prices", async () => {
     const room = await createRoom("ana");

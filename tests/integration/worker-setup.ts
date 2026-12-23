@@ -1,4 +1,4 @@
-import { workerDatabaseUrl } from "./test-database";
+import { workerDatabaseUrl } from "./test-database.ts";
 
 const url = workerDatabaseUrl(Number(process.env.VITEST_POOL_ID));
 
