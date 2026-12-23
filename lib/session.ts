@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { NextRequest } from "next/server";
 
 /** Visitors have no account. A signed random id is all we know about them. */
 export const BUYER_COOKIE = "plateia_buyer";
@@ -20,6 +21,21 @@ export function verifyBuyer(token: string | undefined): string | null {
   const matches =
     received.length === expected.length && timingSafeEqual(received, expected);
   return matches ? id : null;
+}
+
+/** Lasts as long as a room and starts over on each visit. */
+export function buyerCookie(id: string, request: NextRequest) {
+  const protocol =
+    request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol;
+  return {
+    name: BUYER_COOKIE,
+    value: signBuyer(id),
+    httpOnly: true,
+    sameSite: "lax",
+    secure: protocol.startsWith("https"),
+    path: "/",
+    maxAge: 24 * 60 * 60,
+  } as const;
 }
 
 function signatureOf(id: string): Buffer {

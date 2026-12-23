@@ -91,6 +91,19 @@ export async function findOrder(id: string): Promise<Order | null> {
   return order ? withSortedSeats(order) : null;
 }
 
+export async function findLatestOrder(
+  roomId: string,
+  buyerId: string,
+): Promise<Order | null> {
+  const [order] = await read<Order>(
+    `select ${ORDER_COLUMNS} from orders
+      where room_id = $1 and buyer_id = $2
+      order by created_at desc limit 1`,
+    [roomId, buyerId],
+  );
+  return order ? withSortedSeats(order) : null;
+}
+
 export async function lockOrder(
   client: PoolClient,
   id: string,

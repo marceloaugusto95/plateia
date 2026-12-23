@@ -1,5 +1,7 @@
 export type ErrorCode =
   | "invalid_request"
+  | "cookie_required"
+  | "wrong_origin"
   | "room_not_found"
   | "rooms_full"
   | "sales_closed"

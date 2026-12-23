@@ -25,11 +25,27 @@ export async function findTicket(code: string): Promise<Ticket | null> {
 }
 
 export async function listTickets(orderId: string): Promise<Ticket[]> {
-  const tickets = await read<Ticket>(`${TICKETS} where tickets.order_id = $1`, [
-    orderId,
-  ]);
-  const bySeat = new Map(tickets.map((ticket) => [ticket.seatId, ticket]));
-  return sortSeatIds([...bySeat.keys()]).map((seatId) => bySeat.get(seatId)!);
+  return bySeat(
+    await read<Ticket>(`${TICKETS} where tickets.order_id = $1`, [orderId]),
+  );
+}
+
+export async function listBuyerTickets(
+  roomId: string,
+  buyerId: string,
+): Promise<Ticket[]> {
+  return bySeat(
+    await read<Ticket>(
+      `${TICKETS} join orders on orders.id = tickets.order_id
+        where tickets.room_id = $1 and orders.buyer_id = $2`,
+      [roomId, buyerId],
+    ),
+  );
+}
+
+function bySeat(tickets: Ticket[]): Ticket[] {
+  const found = new Map(tickets.map((ticket) => [ticket.seatId, ticket]));
+  return sortSeatIds([...found.keys()]).map((seatId) => found.get(seatId)!);
 }
 
 export async function issueTickets(
