@@ -1,8 +1,7 @@
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPool, read, tx } from "@/lib/db";
+import { directConnectionString, getPool, read, tx } from "@/lib/db";
 import { migrate } from "../../scripts/migrate.ts";
-import { testDatabaseUrl } from "./test-database";
 import { sql } from "./helpers";
 
 const fail = (client: PoolClient, code: string) =>
@@ -100,6 +99,6 @@ describe("read", () => {
 
 describe("migrate", () => {
   it("applies nothing the second time", async () => {
-    expect(await migrate(testDatabaseUrl())).toEqual([]);
+    expect(await migrate(directConnectionString())).toEqual([]);
   });
 });
