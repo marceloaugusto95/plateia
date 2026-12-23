@@ -45,7 +45,7 @@ export const simulatedGateway: PaymentGateway = {
     );
   },
 
-  async refund({ paymentId }) {
+  async refund(paymentId) {
     await getPool().query(
       "update simulated_checkouts set status = 'refunded' where id = $1 and status = 'paid'",
       [paymentId],
@@ -74,13 +74,18 @@ export async function findSimulatedPage(
   return page ? { ...page, seatIds: sortSeatIds(page.seatIds) } : null;
 }
 
-/** What happens when someone presses "Pay" on the simulated page. Null if it is closed. */
+/**
+ * What happens when someone presses "Pay" on the simulated page. Pressing it again
+ * gives the same payment, because the first answer may get lost. Null if it is closed.
+ */
 export async function paySimulatedCheckout(
   sessionId: string,
 ): Promise<{ orderId: string; paymentId: string } | null> {
   const { rows } = await getPool().query<{ orderId: string }>(
-    `update simulated_checkouts set status = 'paid'
-      where id = $1 and status = 'open' and expires_at > now()
+    `update simulated_checkouts
+        set status = case status when 'open' then 'paid' else status end
+      where id = $1
+        and (status in ('paid', 'refunded') or (status = 'open' and expires_at > now()))
       returning order_id as "orderId"`,
     [sessionId],
   );

@@ -103,7 +103,7 @@ Tempo por tentativa (p50/p95)     ...                 ...
 - Um pedido tem de 1 a 4 assentos e guarda quais são e quanto custam. Cada comprador tem no máximo um pedido aberto por sala.
 - É tudo ou nada: se um dos assentos acabou de ser tomado, nenhum é reservado, e a tela diz qual foi perdido.
 - A reserva dura 10 minutos.
-- Ao clicar em "Pagar", ela passa a durar 35 minutos a partir do primeiro clique. A página do Stripe vale por no mínimo 30 minutos, e o assento não pode ser liberado enquanto ainda dá para pagar por ele. Clicar de novo abre a mesma página.
+- Ao clicar em "Pagar", ela passa a durar 35 minutos a partir do primeiro clique. A página do Stripe vale por no mínimo 30 minutos, e o assento não pode ser liberado enquanto ainda dá para pagar por ele. A tela conta o tempo da página, que fecha aos 31 minutos. Clicar de novo abre a mesma página.
 - Reserva vencida não depende de limpeza: o próximo comprador simplesmente pega o assento. As telas recebem o fim de cada reserva e mostram o assento livre na hora certa, pelo relógio do servidor.
 - Um novo pedido fecha o pedido vencido do mesmo comprador.
 - "Desistir" fecha primeiro a página do Stripe e só depois libera os assentos. Se ela acabou de ser paga, o pedido segue como pago.
@@ -113,7 +113,7 @@ Tempo por tentativa (p50/p95)     ...                 ...
 - Só o Stripe confirma um pagamento, por webhook assinado ou quando o servidor pergunta diretamente a ele. Voltar para o site, sozinho, não confirma nada: a tela mostra "confirmando pagamento" até a resposta.
 - Avisos repetidos não têm efeito.
 - Reserva vencida que ninguém tomou ainda vale se o pagamento chegar.
-- O valor inteiro é devolvido automaticamente, com o motivo na tela, quando o pagamento chega para um pedido que perdeu algum assento, foi cancelado, foi fechado ou já estava pago.
+- O valor inteiro é devolvido automaticamente, com o motivo na tela, quando o pagamento chega para um pedido que perdeu algum assento, foi cancelado ou foi fechado. Um segundo pagamento do mesmo pedido também é devolvido, sem aviso na tela, porque os ingressos continuam válidos.
 - Se a devolução falhar, o pedido fica com "devolução pendente" e é retomado no próximo aviso do Stripe ou na próxima visita do comprador. Antes de tentar de novo, o sistema confere se o valor já foi devolvido.
 - Aviso de página expirada libera os assentos do pedido.
 - Preços em reais nos dois idiomas.
@@ -122,7 +122,7 @@ Tempo por tentativa (p50/p95)     ...                 ...
 ### Ao vivo
 
 - Uma mudança de assento aparece em todas as telas abertas da sala em cerca de um segundo.
-- Se a conexão ou o banco cair, a tela reconecta sozinha e recebe o estado completo.
+- Se a conexão ou o banco cair, a tela reconecta sozinha e recebe o estado completo. Sem resposta em 10 segundos, ela passa a consultar o servidor a cada 5 segundos.
 - A atualização pausa depois de 10 minutos sem interação ou com a aba escondida, e volta com um toque.
 - Há um teto de 4 horas de atualização ao vivo por dia, somando todas as salas. Acima dele, as telas consultam o servidor a cada 5 segundos.
 

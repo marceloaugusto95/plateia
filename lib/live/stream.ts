@@ -27,6 +27,8 @@ export function openLiveStream(
 
   return new ReadableStream<Uint8Array>({
     start(controller) {
+      // The browser may leave while the room is being looked up.
+      if (signal?.aborted) return controller.close();
       let open = true;
       let loading = 0;
       let waiting: SeatView[][] = [];

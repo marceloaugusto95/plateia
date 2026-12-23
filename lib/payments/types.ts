@@ -28,5 +28,5 @@ export interface PaymentGateway {
   /** Does nothing if the page was already paid or expired. */
   closeCheckout(sessionId: string): Promise<void>;
   /** Returns the whole amount. Does nothing if it was already returned. */
-  refund(input: { paymentId: string; key: string }): Promise<void>;
+  refund(paymentId: string): Promise<void>;
 }

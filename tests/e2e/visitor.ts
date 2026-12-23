@@ -92,5 +92,27 @@ export class Visitor {
         where: nodes.map((node) => node.target.join(" ")),
       })),
     ).toEqual([]);
+
+    const small = await this.page
+      .locator("a, button, summary")
+      .evaluateAll((targets) =>
+        targets
+          .filter((target) => {
+            const { width, height } = target.getBoundingClientRect();
+            return width > 0 && Math.min(width, height) < 24;
+          })
+          .map((target) => target.textContent),
+      );
+    expect(small, "targets smaller than 24 by 24 pixels").toEqual([]);
+
+    // A screen reader only announces what changes in a region it already knows.
+    const unknown = await this.page
+      .getByRole("status", { includeHidden: true })
+      .evaluateAll(
+        (regions) =>
+          regions.filter((node) => getComputedStyle(node).display === "none")
+            .length,
+      );
+    expect(unknown, "regions that will not be announced").toBe(0);
   }
 }

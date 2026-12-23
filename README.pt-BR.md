@@ -56,7 +56,7 @@ O Stripe (só em modo de teste) e uma página de pagamento simulada usam a mesma
 
 Um gatilho avisa cada mudança com `pg_notify`, dentro da transação que a faz, e por isso uma mudança desfeita nunca é avisada. Cada servidor mantém uma conexão ouvindo e repassa os avisos às suas telas por Server-Sent Events.
 
-A tela que não consegue ficar conectada pergunta o estado a cada 5 segundos e informa isso ao visitante.
+Se nada chegar em 10 segundos, a tela passa a perguntar o estado a cada 5 segundos e informa isso ao visitante.
 
 ## Decisões
 
@@ -84,7 +84,7 @@ docker compose up
 
 Depois, abra http://localhost:3000.
 
-Para mexer no código, com Node 22 e pnpm:
+Para mexer no código, com Node 22.18 ou mais novo e pnpm:
 
 ```sh
 docker compose up --detach db

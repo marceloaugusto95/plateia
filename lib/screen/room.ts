@@ -33,18 +33,22 @@ export type News =
   | { type: "answer"; state: RoomState };
 
 export function reduceScreen(screen: Screen, news: News): Screen {
+  const { state, status } = screen;
   switch (news.type) {
     case "status":
-      return { ...screen, status: news.status };
+      return { state, status: news.status };
     case "seats":
-      return { ...screen, state: applySeats(screen.state, news.seats) };
-    case "room":
-      return { ...screen, state: news.state };
+      return { state: applySeats(state, news.seats), status };
+    case "room": {
+      // An answer may know more about the order, but live changes go on from these seats.
+      const newest = news.state.now < state.now ? state : news.state;
+      return { state: { ...newest, seats: news.state.seats }, status };
+    }
     case "answer": {
+      if (news.state.now < state.now) return screen;
       // Live changes arrive in order. An answer may be older than the last one.
-      const isLive = screen.status === "live";
-      const seats = isLive ? screen.state.seats : news.state.seats;
-      return { ...screen, state: { ...news.state, seats } };
+      const { seats } = status === "live" ? state : news.state;
+      return { state: { ...news.state, seats }, status };
     }
   }
 }
@@ -69,6 +73,21 @@ export function openOrder(state: RoomState, now: number): OrderView | null {
   const isOpen =
     order?.status === "held" || order?.status === "awaiting_payment";
   return isOpen && order.expiresAt > now ? order : null;
+}
+
+/**
+ * Whether to ask the server how the payment went. It is worth insisting when the
+ * answer is about to change: the buyer has just paid, or the page has just closed.
+ */
+export function paymentQuestion(
+  order: OrderView | null,
+  now: number,
+  justPaidId: string | null,
+): "once" | "often" | null {
+  if (order?.status === "refund_pending") return "once";
+  if (order?.status !== "awaiting_payment") return null;
+  const isOver = order.expiresAt <= now;
+  return isOver || order.id === justPaidId ? "often" : "once";
 }
 
 export type Outcome =

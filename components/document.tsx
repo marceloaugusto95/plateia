@@ -100,7 +100,7 @@ function Footer({ lang }: { lang: Lang }) {
         {t.footer.by}{" "}
         <a
           href={AUTHOR.url}
-          className="text-mist underline underline-offset-4 hover:text-ipe"
+          className="inline-block leading-6 text-mist underline underline-offset-4 hover:text-ipe"
         >
           {AUTHOR.name}
         </a>

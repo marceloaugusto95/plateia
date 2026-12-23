@@ -1,3 +1,4 @@
+import type { Lang } from "@/lib/lang";
 import type {
   CheckoutInput,
   CheckoutState,
@@ -6,13 +7,16 @@ import type {
 
 type Page = CheckoutState & { input: CheckoutInput };
 
+/** Asking for the same attempt in another language creates another page. */
+export const pageOf = (orderId: string, attempt = 1, lang: Lang = "en") =>
+  `page-${orderId}-${attempt}-${lang}`;
+
 /** Behaves like the payment provider and lets a test make it fail or be slow. */
 export class FakeGateway implements PaymentGateway {
   readonly mode = "stripe";
   readonly pages = new Map<string, Page>();
   /** Payments whose money went back, one entry each time it moved. */
   readonly moneyReturned: string[] = [];
-  readonly refundKeys: string[] = [];
   failures = { createCheckout: 0, refund: 0, readCheckout: 0 };
   /** The refund goes through, but the answer never arrives. */
   loseRefundAnswer = false;
@@ -22,7 +26,7 @@ export class FakeGateway implements PaymentGateway {
   async createCheckout(input: CheckoutInput) {
     await this.beforeCreate();
     this.maybeFail("createCheckout");
-    const sessionId = `session-${input.orderId}-${input.attempt}`;
+    const sessionId = pageOf(input.orderId, input.attempt, input.lang);
     if (!this.pages.has(sessionId)) {
       this.pages.set(sessionId, { input, status: "open", paymentId: null });
     }
@@ -41,8 +45,7 @@ export class FakeGateway implements PaymentGateway {
     if (page.status === "open") page.status = "expired";
   }
 
-  async refund({ paymentId, key }: { paymentId: string; key: string }) {
-    this.refundKeys.push(key);
+  async refund(paymentId: string) {
     this.maybeFail("refund");
     if (!this.moneyReturned.includes(paymentId)) {
       this.moneyReturned.push(paymentId);

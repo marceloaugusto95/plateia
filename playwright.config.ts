@@ -11,6 +11,8 @@ export default defineConfig({
   workers: 2,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  // Longer than the 5 seconds between two questions of a screen that is not live.
+  expect: { timeout: 10_000 },
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,

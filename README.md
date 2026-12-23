@@ -4,7 +4,7 @@
 
 Plateia is a ticketing site with a live seat map. It takes on one hard problem: hundreds of people want the same seats in the same second, and no seat may be sold twice.
 
-![The seat map after 300 simulated buyers, beside a table: 8 seats sold twice by the usual code, none by this site.](docs/images/room.png)
+![The seat map after 300 simulated buyers, beside a table: 17 seats sold twice by the usual code, none by this site.](docs/images/room.png)
 
 Next.js 16, React 19, TypeScript, Tailwind CSS 4, Postgres on Neon, Stripe, Vitest and Playwright. It runs on Vercel, in São Paulo.
 
@@ -56,7 +56,7 @@ Stripe (test mode only) and a simulated payment page share one interface. The si
 
 A trigger announces every change with `pg_notify`, inside the transaction that makes it, so a change that is undone is never announced. Each server keeps one connection listening and passes the news to its screens through Server-Sent Events.
 
-A screen that cannot stay connected asks for the state every 5 seconds instead, and says so.
+If nothing arrives for 10 seconds, the screen asks for the state every 5 seconds instead, and says so.
 
 ## Decisions
 
@@ -84,7 +84,7 @@ docker compose up
 
 Then open http://localhost:3000.
 
-To work on the code, with Node 22 and pnpm:
+To work on the code, with Node 22.18 or later and pnpm:
 
 ```sh
 docker compose up --detach db

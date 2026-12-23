@@ -172,18 +172,24 @@ async function assertCanRun(client: PoolClient, roomId: string) {
   }
 }
 
+/** Locks as every other operation does: the orders first, then the seats by id. */
 async function deleteSimulatedOrders(client: PoolClient, roomId: string) {
+  const { rows } = await client.query<{ id: string }>(
+    `select id from orders
+      where room_id = $1 and source = 'simulation' order by id for update`,
+    [roomId],
+  );
+  const orderIds = rows.map((order) => order.id);
+  await client.query(
+    "select from seats where order_id = any($1) order by seat_id for update",
+    [orderIds],
+  );
   await client.query(
     `update seats set status = 'free', order_id = null, held_until = null
-       from orders
-      where orders.id = seats.order_id
-        and orders.room_id = $1 and orders.source = 'simulation'`,
-    [roomId],
+      where order_id = any($1)`,
+    [orderIds],
   );
-  await client.query(
-    "delete from orders where room_id = $1 and source = 'simulation'",
-    [roomId],
-  );
+  await client.query("delete from orders where id = any($1)", [orderIds]);
 }
 
 /** Only the latest run of a room is kept. */

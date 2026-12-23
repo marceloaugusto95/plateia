@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DELETE as release,
   POST as simulate,
@@ -6,6 +6,7 @@ import {
 import { GET as readState } from "@/app/api/rooms/[roomId]/state/route";
 import { POST as enterRoom } from "@/app/api/rooms/route";
 import { settlePayment } from "@/lib/checkout";
+import { getPool } from "@/lib/db";
 import { reserve } from "@/lib/orders";
 import { createRoom } from "@/lib/rooms";
 import { buildDemand } from "@/lib/simulation/demand";
@@ -113,6 +114,37 @@ describe("simulator", () => {
     expect(await simulatedTickets()).toEqual([]);
     const [last] = await sql("select result from simulation_runs");
     expect(last).toMatchObject({ result: { protected: { doubleSold: 0 } } });
+  });
+
+  it("locks the seats in the same order as the buyers, so nobody gets stuck", async () => {
+    await run();
+    const [first, ...others] = (await seatsOf(roomId)).map(
+      (seat) => seat.seat_id,
+    );
+    const lock =
+      "select 1 from seats where room_id = $1 and seat_id = any($2) for update";
+    const buyer = await getPool().connect();
+    try {
+      await buyer.query("begin");
+      await buyer.query(lock, [roomId, [first]]);
+      const releasing = releaseSimulated({ roomId, buyerId: "ana" });
+      await vi.waitFor(async () => {
+        const waiting = await sql(
+          "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+        );
+        expect(waiting).toHaveLength(1);
+      });
+
+      // It waits for the first seat, so it cannot have any of the others yet.
+      await buyer.query(`${lock} nowait`, [roomId, others]);
+
+      await buyer.query("commit");
+      await releasing;
+    } finally {
+      await buyer.query("rollback");
+      buyer.release();
+    }
+    expect(await seatsOf(roomId)).toEqual([]);
   });
 
   it("runs one at a time in each room", async () => {

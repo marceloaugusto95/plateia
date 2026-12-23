@@ -16,7 +16,10 @@ export function Share({ lang, address }: { lang: Lang; address: string }) {
         className="mt-3 w-full max-w-56 rounded-md"
       />
       <p className="mt-3 text-sm break-all">
-        <a href={address} className="underline underline-offset-4">
+        <a
+          href={address}
+          className="inline-block leading-6 underline underline-offset-4"
+        >
           {t.share.link}
         </a>
       </p>

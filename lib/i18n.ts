@@ -74,6 +74,7 @@ const en = {
     limit: "An order has at most 4 seats.",
     lost: (seats: string, count: number) =>
       `${seats} ${count === 1 ? "was" : "were"} just taken by someone else.`,
+    taken: (seat: string) => `${seat} is already taken.`,
     reserve: "Reserve",
     reserving: "Reserving…",
     heldFor: "Held for you for",
@@ -264,6 +265,7 @@ const pt: Dictionary = {
       count === 1
         ? `${seats} acabou de ser reservado por outra pessoa.`
         : `${seats} acabaram de ser reservados por outra pessoa.`,
+    taken: (seat) => `${seat} já está ocupado.`,
     reserve: "Reservar",
     reserving: "Reservando…",
     heldFor: "Reservado para você por",

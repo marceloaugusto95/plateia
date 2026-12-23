@@ -92,6 +92,10 @@ jobs:
             --json '{}' "$site/api/rooms" | jq --raw-output .roomId)
           curl --fail --silent --show-error "$site/api/rooms/$room/state" |
             jq --exit-status '.seats | length == 96'
+          page=$(curl --fail --silent --show-error "$site/s/$room")
+          style=$(grep --only-matching '/_next/static/[^"]*\.css' <<< "$page" |
+            sort --unique | tail --lines 1)
+          curl --fail --silent --show-error --output /dev/null "$site$style"
       - if: failure()
         run: docker compose logs
 

@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import type { Look } from "@/lib/screen/room";
 
-/** Each look has its own colour and its own drawing, so none depends on colour alone. */
+/**
+ * Each look has its own colour and its own drawing, so none depends on colour
+ * alone. In high contrast mode the system keeps only its own colours.
+ */
 const LOOKS: Record<Look | "chosen", string> = {
   free: "bg-lit text-night",
-  chosen: "scale-110 bg-ipe text-night ring-2 ring-mist",
+  chosen:
+    "scale-110 bg-ipe text-night ring-2 ring-mist forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]",
   mine: "bg-ipe text-night",
   held: "border border-dashed border-lit text-lit",
   sold: "bg-curtain text-[#7f89bf]",

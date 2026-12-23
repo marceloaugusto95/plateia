@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { attachDatabasePool } from "@vercel/functions";
 import pg from "pg";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
@@ -16,6 +17,9 @@ const CONNECTION_LOST = new Set([
   "ECONNRESET",
   "EPIPE",
 ]);
+
+/** The database drops every connection at once, and the pool takes a moment to notice. */
+const RECOVERY_MS = 50;
 
 // On globalThis so that hot reload in development keeps using the same pool.
 const shared = globalThis as typeof globalThis & { plateiaPool?: Pool };
@@ -73,10 +77,10 @@ export async function tx<T>(
       return result;
     } catch (error) {
       usable = await rollback(client);
-      const repeatable =
-        ABORTED_BY_CONTENTION.has(codeOf(error)) ||
-        (!started && isConnectionLost(error));
+      const wasDead = !started && isConnectionLost(error);
+      const repeatable = wasDead || ABORTED_BY_CONTENTION.has(codeOf(error));
       if (attempt === MAX_ATTEMPTS || !repeatable) throw error;
+      if (wasDead) await sleep(RECOVERY_MS);
     } finally {
       if (usable) client.off("error", ignore);
       client.release(!usable);
@@ -93,6 +97,7 @@ export async function read<T extends QueryResultRow>(
     return (await getPool().query<T>(text, values)).rows;
   } catch (error) {
     if (!isConnectionLost(error)) throw error;
+    await sleep(RECOVERY_MS);
     return (await getPool().query<T>(text, values)).rows;
   }
 }

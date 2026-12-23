@@ -37,24 +37,24 @@ export async function startPayment(
   if ("url" in plan) return plan;
 
   const { orderId, lang, origin } = input;
-  const { sessionId, url } = await gateway.createCheckout({
-    ...plan,
-    orderId,
-    lang,
-    origin,
-  });
+  const page = await gateway.createCheckout({ ...plan, orderId, lang, origin });
 
-  const { rowCount } = await getPool().query(
-    `update orders set checkout_session_id = $3, checkout_url = $4
-      where id = $1 and checkout_attempt = $2 and status = 'awaiting_payment'`,
-    [orderId, plan.attempt, sessionId, url],
+  const { rows } = await getPool().query<{ sessionId: string; url: string }>(
+    `update orders
+        set checkout_session_id = coalesce(checkout_session_id, $3),
+            checkout_url = coalesce(checkout_url, $4)
+      where id = $1 and checkout_attempt = $2 and status = 'awaiting_payment'
+      returning checkout_session_id as "sessionId", checkout_url as url`,
+    [orderId, plan.attempt, page.sessionId, page.url],
   );
-  if (rowCount === 0) {
-    // The order was cancelled while the page was being created.
-    await gateway.closeCheckout(sessionId);
-    throw new DomainError("order_closed");
+  const current = rows[0];
+  // While the page was being created, another tab came first or the order was
+  // cancelled. A page that nobody keeps track of must not stay open.
+  if (current?.sessionId !== page.sessionId) {
+    await gateway.closeCheckout(page.sessionId);
   }
-  return { url };
+  if (!current) throw new DomainError("order_closed");
+  return { url: current.url };
 }
 
 type CheckoutPlan = Pick<
@@ -84,13 +84,17 @@ async function planCheckout(
   const { alive, sameAttempt } = rows[0]!;
   if (!alive) throw new DomainError("order_closed");
   if (order.checkoutUrl) return { url: order.checkoutUrl };
-  if (!sameAttempt) await beginAttempt(client, orderId);
+  if (!sameAttempt) await beginAttempt(client, order);
 
   return describeCheckout(client, order);
 }
 
-async function beginAttempt(client: PoolClient, orderId: string) {
-  await lockSeats(client, orderId);
+async function beginAttempt(client: PoolClient, order: Order) {
+  const seats = await lockSeats(client, order.id);
+  // In the last instant of the hold, someone else may have got a seat first.
+  if (seats.length < order.seatIds.length) {
+    throw new DomainError("order_closed");
+  }
   await client.query(
     `with started as (
        update orders
@@ -103,7 +107,7 @@ async function beginAttempt(client: PoolClient, orderId: string) {
      )
      update seats set held_until = started.hold_expires_at
        from started where seats.order_id = started.id`,
-    [orderId, PAYMENT_HOLD_MINUTES],
+    [order.id, PAYMENT_HOLD_MINUTES],
   );
 }
 
@@ -150,9 +154,7 @@ export async function settlePayment(
   const { orderId, paymentId } = payment;
   const next = await tx((client) => applyPayment(client, payment));
   if (next === "refund_order") await refundOrder(orderId, gateway);
-  if (next === "refund_extra") {
-    await gateway.refund({ paymentId, key: `refund-extra-${paymentId}` });
-  }
+  if (next === "refund_extra") await gateway.refund(paymentId);
   return findOrder(orderId);
 }
 
@@ -189,23 +191,13 @@ async function applyPayment(
 
 /**
  * If this fails halfway, the order stays in "refund_pending" and the next
- * webhook or visit tries again. Each try has its own key, because the provider
- * repeats its first answer, even an error, for a key it has seen. It is the
- * provider that refuses to return the same payment twice.
+ * webhook or visit tries again. It is the provider that refuses to return the
+ * same payment twice.
  */
 async function refundOrder(orderId: string, gateway: PaymentGateway) {
-  const { rows } = await getPool().query<{
-    paymentId: string;
-    attempt: number;
-  }>(
-    `update orders set refund_attempts = refund_attempts + 1
-      where id = $1 and status = 'refund_pending'
-      returning payment_id as "paymentId", refund_attempts as attempt`,
-    [orderId],
-  );
-  if (!rows[0]) return;
-  const { paymentId, attempt } = rows[0];
-  await gateway.refund({ paymentId, key: `refund-${orderId}-${attempt}` });
+  const order = await findOrder(orderId);
+  if (order?.status !== "refund_pending" || !order.paymentId) return;
+  await gateway.refund(order.paymentId);
   await getPool().query(
     "update orders set status = 'refunded' where id = $1 and status = 'refund_pending'",
     [orderId],

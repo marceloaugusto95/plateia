@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/button";
+import { Status } from "@/components/status";
 import { useText } from "@/components/text";
 import { leaveFor, useAction } from "@/components/use-action";
 import { describeProblem } from "@/lib/i18n";
@@ -36,9 +37,7 @@ export function OpenRoom({ label, fresh, look, className }: Props) {
       >
         {running ? t.room.opening : label}
       </Button>
-      <p role="status" className="mt-2 text-earth empty:hidden">
-        {problem && describeProblem(lang, problem)}
-      </p>
+      <Status>{problem && describeProblem(lang, problem)}</Status>
     </div>
   );
 }

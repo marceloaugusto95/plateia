@@ -80,12 +80,11 @@ export function createStripeGateway(client: Stripe): PaymentGateway {
       }
     },
 
-    async refund({ paymentId, key }) {
+    async refund(paymentId) {
       try {
-        await client.refunds.create(
-          { payment_intent: paymentId },
-          { idempotencyKey: key },
-        );
+        // Without a key of ours: Stripe repeats its first answer, even an error,
+        // for a key it has seen, and a refund that failed has to be tried again.
+        await client.refunds.create({ payment_intent: paymentId });
       } catch (error) {
         const alreadyDone =
           error instanceof Stripe.errors.StripeError &&

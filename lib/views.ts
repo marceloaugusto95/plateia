@@ -1,3 +1,4 @@
+import { PAGE_MINUTES, PAYMENT_HOLD_MINUTES } from "@/lib/checkout";
 import type { Order, OrderStatus } from "@/lib/orders";
 
 /** What the browser gets to know. Times are in milliseconds since 1970. */
@@ -15,6 +16,7 @@ export type OrderView = {
   status: OrderStatus;
   seatIds: string[];
   amountCents: number;
+  /** Until when the buyer can act: reserve and pay, or pay on the page that is open. */
   expiresAt: number;
 };
 
@@ -55,12 +57,17 @@ export type RoomState = {
   simulation: SimulationResult | null;
 };
 
+/** The seats stay held a little longer than the payment page is open. */
+const AFTER_THE_PAGE_MS = (PAYMENT_HOLD_MINUTES - PAGE_MINUTES) * 60_000;
+
 export function toOrderView(order: Order): OrderView {
+  const holdEndsAt = order.holdExpiresAt.getTime();
+  const isPaying = order.status === "awaiting_payment";
   return {
     id: order.id,
     status: order.status,
     seatIds: order.seatIds,
     amountCents: order.amountCents,
-    expiresAt: order.holdExpiresAt.getTime(),
+    expiresAt: isPaying ? holdEndsAt - AFTER_THE_PAGE_MS : holdEndsAt,
   };
 }

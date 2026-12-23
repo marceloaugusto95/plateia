@@ -4,10 +4,11 @@ import { useRef } from "react";
 import { Button } from "@/components/button";
 import { CopyButton } from "@/components/copy-button";
 import { usePaymentAnswer } from "@/components/room/use-payment-answer";
+import { Status } from "@/components/status";
 import { useText } from "@/components/text";
-import { leaveFor, useAction } from "@/components/use-action";
+import { leaveFor, type Action } from "@/components/use-action";
 import { TEST_CARD } from "@/lib/event";
-import { describeProblem, money, seatList } from "@/lib/i18n";
+import { money, seatList } from "@/lib/i18n";
 import type { PaymentMode } from "@/lib/payments/types";
 import { send } from "@/lib/screen/api";
 import { countdown, openOrder, outcomeOf } from "@/lib/screen/room";
@@ -18,8 +19,9 @@ type Props = {
   state: RoomState;
   now: number;
   chosen: string[];
-  /** Something to say about the choice, such as a seat that was lost. */
-  hint: string | null;
+  /** What to say about the choice, such as a seat that was lost. */
+  notices: string[];
+  action: Action;
   payment: PaymentMode;
   justPaidId: string | null;
   refresh: () => Promise<void>;
@@ -27,14 +29,15 @@ type Props = {
 };
 
 export function OrderPanel(props: Props) {
-  const { state, now, chosen, hint, payment, justPaidId, refresh } = props;
+  const { state, now, chosen, notices, payment, justPaidId, refresh } = props;
+  const { running, run } = props.action;
   const { lang, t } = useText();
-  const { running, problem, run } = useAction();
   const title = useRef<HTMLHeadingElement>(null);
   const order = openOrder(state, now);
   const outcome = outcomeOf(state, now);
   const { isConfirming, isSlow } = usePaymentAnswer(
     state.order,
+    now,
     justPaidId,
     refresh,
   );
@@ -81,9 +84,11 @@ export function OrderPanel(props: Props) {
       <div className="lg:mt-3">
         {order ? renderOpenOrder(order) : renderChoice()}
       </div>
-      <p role="status" className="mt-2 text-earth empty:hidden">
-        {problem ? describeProblem(lang, problem) : hint}
-      </p>
+      <Status>
+        {notices.map((notice) => (
+          <p key={notice}>{notice}</p>
+        ))}
+      </Status>
     </section>
   );
 

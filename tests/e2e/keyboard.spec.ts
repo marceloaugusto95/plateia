@@ -11,6 +11,20 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`Tab never got to ${target}`);
 }
 
+test("a chosen seat stands out in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  const visitor = new Visitor(page);
+  await visitor.enter();
+  const colorOf = (seatId: string) =>
+    visitor
+      .seat(seatId)
+      .locator("span")
+      .last()
+      .evaluate((node) => getComputedStyle(node).backgroundColor);
+  await visitor.seat("A1").click();
+  expect(await colorOf("A1")).not.toBe(await colorOf("A2"));
+});
+
 test("buys seats with the keyboard alone, on pages that axe approves", async ({
   page,
 }) => {

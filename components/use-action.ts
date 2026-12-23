@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { asProblem, type Problem } from "@/lib/screen/api";
 
+export type Action = ReturnType<typeof useAction>;
+
 /** Runs one action at a time, and keeps what went wrong with the last one. */
 export function useAction() {
   const [running, setRunning] = useState<string | null>(null);
@@ -36,7 +38,10 @@ export function useAction() {
     }
   }
 
-  return { running, problem, run };
+  /** For when the visitor has moved on to something else. */
+  const forget = () => setProblem(null);
+
+  return { running, problem, run, forget };
 }
 
 /** Never resolves: the button stays busy until the browser leaves this page. */

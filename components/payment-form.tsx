@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/button";
+import { Status } from "@/components/status";
 import { useText } from "@/components/text";
 import { leaveFor, useAction } from "@/components/use-action";
 import { describeProblem, money } from "@/lib/i18n";
@@ -20,13 +21,11 @@ export function PaymentForm({ sessionId, amountCents }: Props) {
     });
 
   return (
-    <>
+    <div className="w-full">
       <Button className="w-full" isBusy={running !== null} onClick={pay}>
         {running ? t.payment.paying : t.payment.pay(money(lang, amountCents))}
       </Button>
-      <p role="status" className="text-earth empty:hidden">
-        {problem && describeProblem(lang, problem)}
-      </p>
-    </>
+      <Status>{problem && describeProblem(lang, problem)}</Status>
+    </div>
   );
 }

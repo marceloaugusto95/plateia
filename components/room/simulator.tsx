@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { Button } from "@/components/button";
+import { Status } from "@/components/status";
 import { useText } from "@/components/text";
 import { useAction } from "@/components/use-action";
 import { describeProblem, LOCALES } from "@/lib/i18n";
@@ -55,9 +56,7 @@ export function Simulator({ roomId, isCreator, result, refresh }: Props) {
           {running === "POST" ? t.simulator.running : t.simulator.run}
         </Button>
       )}
-      <p role="status" className="mt-2 text-earth empty:hidden">
-        {problem && describeProblem(lang, problem)}
-      </p>
+      <Status>{problem && describeProblem(lang, problem)}</Status>
       <div ref={answer} tabIndex={-1} className="scroll-mb-32 outline-none">
         {result && <Result {...result} />}
       </div>

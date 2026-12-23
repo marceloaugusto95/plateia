@@ -9,8 +9,9 @@ import { SeatMap } from "@/components/room/seat-map";
 import { Simulator } from "@/components/room/simulator";
 import { useRoom } from "@/components/room/use-room";
 import { useText } from "@/components/text";
+import { useAction } from "@/components/use-action";
 import { EVENT } from "@/lib/event";
-import { seatList } from "@/lib/i18n";
+import { describeProblem, seatList } from "@/lib/i18n";
 import type { PaymentMode } from "@/lib/payments/types";
 import type { LiveStatus } from "@/lib/screen/live";
 import { openOrder, splitChoice } from "@/lib/screen/room";
@@ -33,6 +34,7 @@ export function Room({ initial, payment, isBack, share }: Props) {
   const { state, status, now, refresh } = useRoom(initial);
   const [picked, setPicked] = useState<string[]>([]);
   const [hint, setHint] = useState<string | null>(null);
+  const action = useAction();
   const [justPaidId] = useState(isBack ? (initial.order?.id ?? null) : null);
   const { chosen, lost } = splitChoice(picked, state, now);
 
@@ -51,17 +53,25 @@ export function Room({ initial, payment, isBack, share }: Props) {
 
   function pick(seatId: string) {
     setHint(null);
+    action.forget();
     if (openOrder(state, now)) return setHint(t.errors.open_order);
     if (chosen.includes(seatId)) {
       return setPicked(chosen.filter((id) => id !== seatId));
     }
+    const isTaken = splitChoice([seatId], state, now).lost.length > 0;
+    if (isTaken) return setHint(t.order.taken(seatId));
     if (chosen.length === MAX_SEATS) return setHint(t.order.limit);
-    // A seat that is taken does not make it to "chosen".
     setPicked([...chosen, seatId]);
   }
 
-  const lostHint =
-    lost.length > 0 ? t.order.lost(seatList(lang, lost), lost.length) : null;
+  const notices = hint ? [hint] : [];
+  const { problem } = action;
+  if (problem) notices.push(describeProblem(lang, problem));
+  // A refusal already named the seats that were in its way.
+  const news = lost.filter((id) => !problem?.details.seatIds?.includes(id));
+  if (news.length > 0) {
+    notices.push(t.order.lost(seatList(lang, news), news.length));
+  }
 
   return (
     <>
@@ -90,7 +100,8 @@ export function Room({ initial, payment, isBack, share }: Props) {
             state={state}
             now={now}
             chosen={chosen}
-            hint={hint ?? lostHint}
+            notices={notices}
+            action={action}
             payment={payment}
             justPaidId={justPaidId}
             refresh={refresh}

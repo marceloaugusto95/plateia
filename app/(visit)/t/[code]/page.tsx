@@ -75,7 +75,7 @@ export default async function TicketPage({ params }: PageProps<"/t/[code]">) {
       <p className="mt-4">
         <Link
           href={`/s/${ticket.roomId}`}
-          className="underline underline-offset-4 hover:text-ipe"
+          className="inline-block underline underline-offset-4 hover:text-ipe"
         >
           {t.payment.room}
         </Link>

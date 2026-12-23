@@ -5,7 +5,7 @@ import { startPayment } from "@/lib/checkout";
 import { reserve } from "@/lib/orders";
 import { createRoom } from "@/lib/rooms";
 import { listTickets } from "@/lib/tickets";
-import { FakeGateway } from "./fake-gateway";
+import { FakeGateway, pageOf } from "./fake-gateway";
 import { endHold, seatsOf, startWithCleanDatabase } from "./helpers";
 
 const SECRET = "whsec_test_secret";
@@ -64,7 +64,7 @@ describe("payment webhook", () => {
   }
 
   const paid = (orderId: string) => ({
-    id: `session-${orderId}-1`,
+    id: pageOf(orderId),
     client_reference_id: orderId,
     payment_status: "paid",
     payment_intent: "pi_1",
@@ -84,7 +84,7 @@ describe("payment webhook", () => {
   it("frees the seats when the page expired", async () => {
     const order = await waitingOrder();
     const response = await deliver("checkout.session.expired", {
-      id: `session-${order.id}-1`,
+      id: pageOf(order.id),
       client_reference_id: order.id,
       payment_status: "unpaid",
     });

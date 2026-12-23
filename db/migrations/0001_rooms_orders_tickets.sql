@@ -27,7 +27,6 @@ create table orders (
   checkout_session_id text unique,
   checkout_url text,
   payment_id text,
-  refund_attempts integer not null default 0,
   created_at timestamptz not null default now()
 );
 
@@ -35,6 +34,7 @@ create table orders (
 create unique index orders_one_open_per_buyer
   on orders (room_id, buyer_id)
   where status in ('held', 'awaiting_payment');
+create index orders_by_buyer on orders (room_id, buyer_id, created_at desc);
 
 -- What each order asked for. Kept apart from "seats" because a seat can move on
 -- to another order after a hold runs out.

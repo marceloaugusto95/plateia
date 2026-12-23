@@ -135,24 +135,26 @@ describe("Stripe gateway", () => {
 
   it("refunds a payment in full and accepts that it was already refunded", async () => {
     answers.push({ status: 200, body: { id: "re_1", status: "succeeded" } });
-    await gateway.refund({ paymentId: "pi_1", key: "refund-order-1-1" });
+    await gateway.refund("pi_1");
     expect(calls[0]).toMatchObject({
       request: "POST /v1/refunds",
-      key: "refund-order-1-1",
       params: { payment_intent: "pi_1" },
     });
 
     answers.push(failure("charge_already_refunded"));
-    await expect(
-      gateway.refund({ paymentId: "pi_1", key: "refund-order-1-2" }),
-    ).resolves.toBeUndefined();
+    await expect(gateway.refund("pi_1")).resolves.toBeUndefined();
   });
 
-  it("reports a refund that did not go through", async () => {
+  it("tries a refund that failed again as a new request", async () => {
     answers.push(failure("balance_insufficient"));
-    await expect(
-      gateway.refund({ paymentId: "pi_1", key: "refund-order-1-1" }),
-    ).rejects.toThrow("refused by test");
+    await expect(gateway.refund("pi_1")).rejects.toThrow("refused by test");
+    answers.push({ status: 200, body: { id: "re_1", status: "succeeded" } });
+    await gateway.refund("pi_1");
+
+    // For a key it has seen, Stripe would repeat the failure.
+    const [first, second] = calls.map((call) => call.key);
+    expect(first).toBeTruthy();
+    expect(second).not.toBe(first);
   });
 });
 

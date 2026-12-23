@@ -193,6 +193,11 @@ describe("HTTP routes", () => {
         body: { sessionId },
       });
       expect(paid.body.url).toBe(`${SITE}/s/${roomId}?payment=done`);
+      // The first answer may get lost on the way, and the buyer presses it again.
+      const again = await ana.send(paySimulated, "POST", {
+        body: { sessionId },
+      });
+      expect(again).toEqual(paid);
 
       const after = await state(ana);
       expect(after.order).toMatchObject({ id: held.id, status: "paid" });

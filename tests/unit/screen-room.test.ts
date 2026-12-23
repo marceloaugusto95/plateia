@@ -6,12 +6,13 @@ import {
   nextSeat,
   openOrder,
   outcomeOf,
+  paymentQuestion,
   reduceScreen,
   splitChoice,
 } from "@/lib/screen/room";
 import { SEAT_IDS } from "@/lib/seats";
 import type { OrderStatus } from "@/lib/orders";
-import type { RoomState, SeatView } from "@/lib/views";
+import type { OrderView, RoomState, SeatView } from "@/lib/views";
 
 const NOW = 1_800_000_000_000;
 
@@ -106,6 +107,35 @@ describe("the open order", () => {
   });
 });
 
+describe("asking how a payment went", () => {
+  const order = (status: OrderStatus, expiresAt = NOW + 1000): OrderView => ({
+    id: "order",
+    status,
+    seatIds: ["A1"],
+    amountCents: 18_000,
+    expiresAt,
+  });
+
+  it("is done once for an order that waits for a payment or a refund", () => {
+    expect(paymentQuestion(order("awaiting_payment"), NOW, null)).toBe("once");
+    expect(paymentQuestion(order("refund_pending"), NOW, null)).toBe("once");
+  });
+
+  it("is repeated when the answer is about to change", () => {
+    const waiting = order("awaiting_payment");
+    // The buyer has just come back from the payment page.
+    expect(paymentQuestion(waiting, NOW, "order")).toBe("often");
+    // The page has just closed, and the seats have to be let go.
+    expect(paymentQuestion(waiting, NOW + 1000, null)).toBe("often");
+  });
+
+  it("is not needed for any other order", () => {
+    expect(paymentQuestion(order("held", NOW), NOW, null)).toBeNull();
+    expect(paymentQuestion(order("paid"), NOW, "order")).toBeNull();
+    expect(paymentQuestion(null, NOW, null)).toBeNull();
+  });
+});
+
 describe("how the last order ended", () => {
   const MINUTE = 60_000;
   const ended = (status: OrderStatus, expiresAt = NOW + MINUTE) =>
@@ -171,6 +201,21 @@ describe("what the screen knows", () => {
     expect(state.seats[0]!.status).toBe("free");
   });
 
+  it("ignores an answer that is older than what it already shows", () => {
+    const screen = { state: room({ tickets }), status: "polling" } as const;
+    const late = { type: "answer", state: room({ now: NOW - 1 }) } as const;
+    expect(reduceScreen(screen, late).state).toBe(screen.state);
+  });
+
+  it("takes only the seats from a live room that is older than an answer", () => {
+    const { state } = reduceScreen(
+      { state: room({ tickets }), status: "live" },
+      { type: "room", state: applySeats(room({ now: NOW - 1 }), [sold]) },
+    );
+    expect(state).toMatchObject({ now: NOW, tickets });
+    expect(state.seats[0]).toBe(sold);
+  });
+
   it("starts over with the whole room", () => {
     const next = room({ tickets });
     expect(
@@ -178,7 +223,7 @@ describe("what the screen knows", () => {
         { state: applySeats(room(), [sold]), status: "live" },
         { type: "room", state: next },
       ).state,
-    ).toBe(next);
+    ).toEqual(next);
   });
 });
 

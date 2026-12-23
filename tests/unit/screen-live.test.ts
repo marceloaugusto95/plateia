@@ -116,6 +116,41 @@ describe("live connection", () => {
     expect(sources).toHaveLength(1);
   });
 
+  it.each<{ name: string; everySecond: () => void }>([
+    { name: "a proxy holds everything back", everySecond: () => {} },
+    { name: "each connection is cut", everySecond: () => latest().drop() },
+    {
+      name: "only signs of life get through",
+      everySecond: () => latest().say("pulse"),
+    },
+  ])(
+    "asks for the room when it does not come live in 10 seconds: $name",
+    async ({ everySecond }) => {
+      live.start();
+      for (let second = 1; second < 10; second += 1) {
+        await seconds(1);
+        everySecond();
+      }
+      expect(readState).not.toHaveBeenCalled();
+      await seconds(1);
+      expect(statuses).toEqual(["connecting", "polling"]);
+      await seconds(5);
+      expect(readState).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("asks for the room when a live connection drops for good", async () => {
+    live.start();
+    latest().say("state", STATE);
+    await seconds(30);
+    latest().drop();
+    await seconds(9);
+    latest().drop();
+    expect(readState).not.toHaveBeenCalled();
+    await seconds(1);
+    expect(statuses).toEqual(["connecting", "live", "connecting", "polling"]);
+  });
+
   it("tries to go back to live once a minute, without flickering", async () => {
     live.start();
     latest().refuse();
@@ -124,6 +159,7 @@ describe("live connection", () => {
     const before = statuses.length;
     await seconds(5);
     expect(sources).toHaveLength(2);
+    latest().drop();
     latest().refuse();
     await seconds(0);
     expect(statuses).toHaveLength(before);

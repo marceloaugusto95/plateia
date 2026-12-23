@@ -6,9 +6,11 @@ import {
   startPayment,
   syncOrder,
 } from "@/lib/checkout";
+import type { Lang } from "@/lib/lang";
 import { reserve } from "@/lib/orders";
 import { createRoom } from "@/lib/rooms";
-import { FakeGateway } from "./fake-gateway";
+import { toOrderView } from "@/lib/views";
+import { FakeGateway, pageOf } from "./fake-gateway";
 import { endHold, seatsOf, sql, startWithCleanDatabase } from "./helpers";
 
 let gateway: FakeGateway;
@@ -17,9 +19,9 @@ let roomId: string;
 const orderFor = (buyerId: string, ...seatIds: string[]) =>
   reserve({ roomId, buyerId, seatIds });
 
-const payClick = (orderId: string, buyerId = "ana") =>
+const payClick = (orderId: string, buyerId = "ana", lang: Lang = "en") =>
   startPayment(
-    { orderId, buyerId, lang: "en", origin: "https://plateia.test" },
+    { orderId, buyerId, lang, origin: "https://plateia.test" },
     gateway,
   );
 
@@ -27,7 +29,7 @@ const payClick = (orderId: string, buyerId = "ana") =>
 async function paidOnTheProvider(buyerId: string, ...seatIds: string[]) {
   const order = await orderFor(buyerId, ...seatIds);
   await payClick(order.id, buyerId);
-  const sessionId = `session-${order.id}-1`;
+  const sessionId = pageOf(order.id);
   return { order, sessionId, paymentId: gateway.pay(sessionId) };
 }
 
@@ -94,6 +96,57 @@ describe("startPayment", () => {
     );
     expect(minutesUntil(hold!.seat)).toBeCloseTo(35, 0);
     expect(minutesUntil(hold!.order)).toBeCloseTo(30, 0);
+  });
+
+  it("tells the buyer when the page closes, not when the seats are let go", async () => {
+    const order = await orderFor("ana", "A1");
+    const deadline = async () => {
+      const current = await syncOrder(
+        { orderId: order.id, buyerId: "ana" },
+        gateway,
+      );
+      return minutesUntil(new Date(toOrderView(current).expiresAt));
+    };
+    expect(await deadline()).toBeCloseTo(10, 0);
+    await payClick(order.id);
+    expect(await deadline()).toBeCloseTo(31, 0);
+  });
+
+  it("leaves a single page open when two tabs ask in different languages", async () => {
+    const order = await orderFor("ana", "A1");
+    let arrived = 0;
+    let letBothGo = () => {};
+    const both = new Promise<void>((resolve) => (letBothGo = resolve));
+    gateway.beforeCreate = () => {
+      arrived += 1;
+      if (arrived === 2) letBothGo();
+      return both;
+    };
+
+    const [english, portuguese] = await Promise.all([
+      payClick(order.id, "ana", "en"),
+      payClick(order.id, "ana", "pt"),
+    ]);
+
+    expect(portuguese).toEqual(english);
+    const pages = [...gateway.pages.values()].map((page) => page.status);
+    expect(pages.sort()).toEqual(["expired", "open"]);
+  });
+
+  it("does not open a page for a seat that was lost at the last moment", async () => {
+    const order = await orderFor("ana", "A1");
+    await endHold(order.id);
+    await orderFor("bia", "A1");
+    // As if the click had been a moment earlier, with the hold still running.
+    await sql(
+      "update orders set hold_expires_at = now() + interval '1 minute' where id = $1",
+      [order.id],
+    );
+
+    await expect(payClick(order.id)).rejects.toMatchObject({
+      code: "order_closed",
+    });
+    expect(gateway.pages.size).toBe(0);
   });
 
   it("does not open a page for someone else's order", async () => {
@@ -240,6 +293,17 @@ describe("settlePayment", () => {
     expect(await ticketsOf(order.id)).toEqual(["A1"]);
   });
 
+  it("returns a second payment even when the first try fails", async () => {
+    const { order, paymentId } = await paidOnTheProvider("ana", "A1");
+    await settle(order.id, paymentId);
+    gateway.failures.refund = 1;
+    await expect(settle(order.id, "another-payment")).rejects.toThrow();
+
+    await settle(order.id, "another-payment");
+
+    expect(gateway.moneyReturned).toEqual(["another-payment"]);
+  });
+
   it.each([
     { name: "failed", prepare: () => void (gateway.failures.refund = 1) },
     {
@@ -260,8 +324,6 @@ describe("settlePayment", () => {
 
       expect(await statusOf(order.id)).toBe("refunded");
       expect(gateway.moneyReturned).toEqual([paymentId]);
-      // The provider repeats its first answer for a repeated key.
-      expect(new Set(gateway.refundKeys).size).toBe(2);
     },
   );
 
@@ -341,7 +403,7 @@ describe("expireCheckout", () => {
 
     await expireCheckout({
       orderId: order.id,
-      sessionId: `session-${order.id}-1`,
+      sessionId: pageOf(order.id),
     });
 
     expect(await statusOf(order.id)).toBe("expired");

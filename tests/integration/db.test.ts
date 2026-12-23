@@ -1,13 +1,30 @@
+import { execFileSync } from "node:child_process";
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { directConnectionString, getPool, read, tx } from "@/lib/db";
 import { migrate } from "../../scripts/migrate.ts";
-import { sql } from "./helpers";
+import { sql, warmUpPool } from "./helpers";
 
 const fail = (client: PoolClient, code: string) =>
   client.query(
     `do $$ begin raise exception 'forced' using errcode = '${code}'; end $$`,
   );
+
+/**
+ * The database went to sleep while this server was frozen. Another process does
+ * it, and this one waits without noticing that its connections are gone.
+ */
+function dropEveryConnection() {
+  const script = `
+    import pg from "pg";
+    const client = new pg.Client(process.env.DATABASE_URL_UNPOOLED);
+    await client.connect();
+    await client.query(
+      "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()",
+    );
+    await client.end();`;
+  execFileSync(process.execPath, ["--input-type=module", "--eval", script]);
+}
 
 beforeAll(async () => {
   await sql("create table if not exists scratch (value text)");
@@ -68,6 +85,16 @@ describe("tx", () => {
     expect(attempts).toBe(1);
   });
 
+  it("starts even when every connection of the pool is dead", async () => {
+    await warmUpPool();
+    dropEveryConnection();
+    const alive = tx(async (client) => {
+      const { rows } = await client.query("select 1 as alive");
+      return rows;
+    });
+    expect(await alive).toEqual([{ alive: 1 }]);
+  });
+
   it("rejects when the connection drops halfway, without crashing", async () => {
     await expect(
       tx((client) =>
@@ -94,6 +121,12 @@ describe("read", () => {
         from current`);
 
     expect(rows[0]?.attempt).toBe(2);
+  });
+
+  it("answers even when every connection of the pool is dead", async () => {
+    await warmUpPool();
+    dropEveryConnection();
+    expect(await read("select 1 as alive")).toEqual([{ alive: 1 }]);
   });
 });
 

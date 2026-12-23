@@ -56,11 +56,22 @@ describe("simulated payment page", () => {
       paymentId: sessionId,
     });
 
-    await gateway.refund({ paymentId: sessionId, key: "refund-1" });
-    await gateway.refund({ paymentId: sessionId, key: "refund-2" });
+    await gateway.refund(sessionId);
+    await gateway.refund(sessionId);
     const [row] = await sql("select status from simulated_checkouts");
     expect(row).toEqual({ status: "refunded" });
     expect((await gateway.readCheckout(sessionId)).status).toBe("paid");
+  });
+
+  it("gives the same payment to who presses the button again", async () => {
+    const { sessionId } = await open();
+    const payment = await paySimulatedCheckout(sessionId);
+    expect(await paySimulatedCheckout(sessionId)).toEqual(payment);
+
+    await gateway.refund(sessionId);
+    expect(await paySimulatedCheckout(sessionId)).toEqual(payment);
+    const [row] = await sql("select status from simulated_checkouts");
+    expect(row).toEqual({ status: "refunded" });
   });
 
   it("knows what is being paid, and whether it still can be", async () => {

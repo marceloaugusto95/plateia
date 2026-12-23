@@ -271,6 +271,13 @@ describe("live stream", () => {
     await eventually(async () => expect(await listeners()).toBe(0));
   });
 
+  it("does not even start when the browser had already left", async () => {
+    const { messages, ended } = open({ signal: AbortSignal.abort() });
+    await ended;
+    expect(messages).toEqual([]);
+    expect(await listeners()).toBe(0);
+  });
+
   it("gives a sign of life and ends on its own before the server cuts it", async () => {
     const { messages, ended } = open({ pulseMs: 30, endsAfterMs: 400 });
     await ended;
