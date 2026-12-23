@@ -58,6 +58,16 @@ Um gatilho avisa cada mudança com `pg_notify`, dentro da transação que a faz,
 
 Se nada chegar em 10 segundos, a tela passa a perguntar o estado a cada 5 segundos e informa isso ao visitante.
 
+## Medido em produção
+
+Em 23 de dezembro de 2026, nos planos gratuitos, com a função e o banco em São Paulo:
+
+| O quê                                                      | Resultado                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Do clique em uma tela até a mudança aparecer em outra      | 95 ms na mediana e 141 ms no pior caso, em 30 mudanças                                      |
+| 300 compradores, em 8 execuções do simulador               | O código comum vendeu de 10 a 18 assentos em dobro em cada uma. Este site não vendeu nenhum |
+| Uma tentativa de compra, com 30 compradores ao mesmo tempo | De 36 a 43 ms na mediana e de 80 a 110 ms no percentil 95, conforme a execução              |
+
 ## Decisões
 
 | Escolha                             | Em vez de                      | O preço                                                     |
