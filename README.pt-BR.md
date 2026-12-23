@@ -94,7 +94,7 @@ docker compose up
 
 Depois, abra http://localhost:3000.
 
-Para mexer no código, com Node 22.18 ou mais novo e pnpm:
+Para mexer no código, com Node 22 (22.18 ou mais novo) e pnpm:
 
 ```sh
 docker compose up --detach db
