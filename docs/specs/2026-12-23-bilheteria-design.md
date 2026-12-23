@@ -1,7 +1,7 @@
 # Plateia: bilheteria com assentos ao vivo
 
 Data: 2026-12-23
-Estado: aguardando aprovação
+Estado: em construção, já com as correções de uma revisão independente
 
 ## Objetivo
 
@@ -21,7 +21,7 @@ Metas:
 
 Seria um fracasso se um assento fosse vendido duas vezes, se o link abrisse lento ou fora do ar, se a demo pedisse dados pessoais ou se os números fossem encenados.
 
-Fora desta versão: login, cadastro de eventos, área do organizador, leitura de ingressos na portaria, cupons, envio de e-mail e aplicativo.
+Fora desta versão: login, cadastro de eventos, área do organizador, leitura de ingressos na portaria, cupons, envio de e-mail, aplicativo e reinício de sala (quem quiser recomeçar abre uma sala nova).
 
 ## Telas
 
@@ -57,16 +57,16 @@ Noite no Cerrado                                   ao vivo (o)
 
  B3 e B4 · R$ 360,00                              [ Reservar ]
 
- [ Abrir em outro aparelho ]  [ Simular 300 compradores ]  [ Reiniciar sala ]
+ [ Abrir em outro aparelho ]  [ Simular 300 compradores ]  [ Nova sala ]
 ```
 
-Depois de reservar, o rodapé mostra a contagem regressiva, os botões "Pagar" e "Desistir" e o cartão de teste do Stripe com botão de copiar.
+Depois de reservar, o rodapé mostra a contagem regressiva, os botões "Pagar" e "Desistir" e o cartão de teste do Stripe com botão de copiar. Um aviso diz que qualquer nome serve no cartão.
 
 "Abrir em outro aparelho" mostra o link da sala e um QR code. É o jeito mais rápido de ver o mapa mudar em duas telas.
 
 ### 3. Pagamento
 
-Página do próprio Stripe, em modo de teste, no idioma escolhido.
+Página do próprio Stripe, em modo de teste, no idioma escolhido. Enquanto o Stripe não estiver ligado, uma página da própria demo simula o pagamento e avisa isso na tela.
 
 ### 4. Ingresso
 
@@ -83,6 +83,8 @@ Assentos vendidos                 ...                 ...
 Tentativas recusadas              ...                 ...
 Assentos vendidos em dobro        ...                 ...
 Tempo por tentativa (p50/p95)     ...                 ...
+
+[ Liberar assentos simulados ]
 ```
 
 ## Regras
@@ -90,25 +92,29 @@ Tempo por tentativa (p50/p95)     ...                 ...
 ### Sala
 
 - Quem entra recebe uma sala própria: uma cópia do evento com 96 assentos, válida por 24 horas.
+- A sala aceita compras nas primeiras 23 horas. Assim nenhum pagamento termina depois de ela vencer.
+- Entrar de novo leva à sala que a pessoa já tem. "Nova sala" cria outra.
 - São 8 filas de 12, com corredor no meio. Filas A a C custam R$ 180 (Premium) e D a H, R$ 120 (Padrão).
 - O link da sala pode ser aberto em outros aparelhos. Cada navegador é um comprador diferente.
-- Só quem criou a sala pode reiniciá-la. Reiniciar libera os assentos, invalida os ingressos e cancela pagamentos em aberto.
+- Só quem criou a sala usa o simulador.
 
 ### Reserva
 
-- Um pedido tem de 1 a 4 assentos, e cada comprador tem no máximo um pedido aberto por sala.
+- Um pedido tem de 1 a 4 assentos e guarda quais são e quanto custam. Cada comprador tem no máximo um pedido aberto por sala.
 - É tudo ou nada: se um dos assentos acabou de ser tomado, nenhum é reservado, e a tela diz qual foi perdido.
 - A reserva dura 10 minutos.
-- Ao clicar em "Pagar", ela passa a durar 35 minutos a partir do clique. A página do Stripe vale por no mínimo 30 minutos, e o assento não pode ser liberado enquanto ainda dá para pagar por ele.
-- Reserva vencida não depende de limpeza: o próximo comprador simplesmente pode pegar o assento.
-- "Desistir" libera os assentos na hora e encerra a página de pagamento no Stripe.
+- Ao clicar em "Pagar", ela passa a durar 35 minutos a partir do primeiro clique. A página do Stripe vale por no mínimo 30 minutos, e o assento não pode ser liberado enquanto ainda dá para pagar por ele. Clicar de novo abre a mesma página.
+- Reserva vencida não depende de limpeza: o próximo comprador simplesmente pega o assento. As telas recebem o fim de cada reserva e mostram o assento livre na hora certa, pelo relógio do servidor.
+- Um novo pedido fecha o pedido vencido do mesmo comprador.
+- "Desistir" fecha primeiro a página do Stripe e só depois libera os assentos. Se ela acabou de ser paga, o pedido segue como pago.
 
 ### Pagamento
 
-- O ingresso só é emitido quando o webhook assinado do Stripe confirma o pagamento. Voltar para o site não confirma nada: a tela mostra "confirmando pagamento" até o webhook chegar.
-- O mesmo webhook pode chegar várias vezes. Só o primeiro tem efeito.
+- Só o Stripe confirma um pagamento, por webhook assinado ou quando o servidor pergunta diretamente a ele. Voltar para o site, sozinho, não confirma nada: a tela mostra "confirmando pagamento" até a resposta.
+- Avisos repetidos não têm efeito.
 - Reserva vencida que ninguém tomou ainda vale se o pagamento chegar.
-- Se o pagamento chegar para um pedido que perdeu algum assento, o sistema devolve o valor inteiro automaticamente e explica o motivo.
+- O valor inteiro é devolvido automaticamente, com o motivo na tela, quando o pagamento chega para um pedido que perdeu algum assento, foi cancelado, foi fechado ou já estava pago.
+- Se a devolução falhar, o pedido fica com "devolução pendente" e é retomado no próximo aviso do Stripe ou na próxima visita do comprador. Antes de tentar de novo, o sistema confere se o valor já foi devolvido.
 - Aviso de página expirada libera os assentos do pedido.
 - Preços em reais nos dois idiomas.
 - O e-mail exigido pelo Stripe vai preenchido com um endereço fictício.
@@ -116,8 +122,9 @@ Tempo por tentativa (p50/p95)     ...                 ...
 ### Ao vivo
 
 - Uma mudança de assento aparece em todas as telas abertas da sala em cerca de um segundo.
-- Se a conexão cair, a tela reconecta sozinha e recarrega o estado completo.
-- Depois de 10 minutos sem interação, a atualização pausa e um botão permite retomar.
+- Se a conexão ou o banco cair, a tela reconecta sozinha e recebe o estado completo.
+- A atualização pausa depois de 10 minutos sem interação ou com a aba escondida, e volta com um toque.
+- Há um teto de 4 horas de atualização ao vivo por dia, somando todas as salas. Acima dele, as telas consultam o servidor a cada 5 segundos.
 
 ### Acessibilidade
 
@@ -127,104 +134,100 @@ Tempo por tentativa (p50/p95)     ...                 ...
 
 ## Como funciona por dentro
 
-Base: Next.js 16 (App Router), React 19, TypeScript estrito, Tailwind CSS 4, Postgres no Neon com SQL explícito, Zod, Vitest, Playwright, pnpm e Node 22. Publicação na Vercel.
+Base: Next.js 16 (App Router), React 19, TypeScript estrito, Tailwind CSS 4, Postgres no Neon com SQL explícito, Zod, Vitest, Playwright, pnpm e Node 22. Publicação na Vercel, com função e banco em São Paulo.
 
 ### O coração: duas barreiras no Postgres
 
-**Na reserva**, uma transação trava os assentos pedidos sempre na mesma ordem, o que evita que dois pedidos fiquem esperando um pelo outro. Ela só continua se todos estiverem livres ou com reserva vencida.
+**Na reserva**, uma transação trava os assentos pedidos e só continua se todos estiverem livres ou com reserva vencida.
 
 ```sql
-select id from seats
- where room_id = $1 and id = any($2)
- order by id
+select seat_id, status, held_until from seats
+ where room_id = $1 and seat_id = any($2)
+ order by seat_id
    for update;
-
-update seats
-   set status = 'held', order_id = $3, held_until = now() + interval '10 minutes'
- where room_id = $1 and id = any($2)
-   and (status = 'free' or (status = 'held' and held_until < now()));
--- se atualizou menos linhas que o pedido, desfaz tudo
 ```
 
 **Na venda**, a tabela de ingressos tem chave única por sala e assento. Mesmo com um erro no código, o banco recusa o segundo ingresso.
 
+Toda operação trava primeiro o pedido e depois os assentos, em ordem alfabética. Com a mesma ordem em todo lugar, dois pedidos não ficam esperando um pelo outro. Se ainda assim o banco abortar uma transação por disputa, ela é repetida até três vezes.
+
 ### Pagamento
 
 - Nenhuma chamada ao Stripe acontece dentro de uma transação do banco.
-- A criação da página de pagamento e a devolução usam chaves de idempotência derivadas do pedido, então repetir a chamada não cobra nem devolve duas vezes.
-- Se a devolução falhar, a rota do webhook responde com erro, e o Stripe tenta de novo.
+- A confirmação é uma função só, chamada pelo webhook e pela consulta direta. Ela decide pelo estado do pedido, por isso repetir não muda o resultado.
 - Estados do pedido: reservado, aguardando pagamento, pago, vencido, cancelado, devolução pendente e devolvido.
 
-Há dois modos de pagamento com a mesma interface:
-
-- **Stripe**, em produção.
-- **Simulado**, no computador, no CI e nas publicações de teste. Uma página local com "Pagar" e "Recusar" chama a mesma rota de webhook, com assinatura feita por um segredo de teste.
-
-O aplicativo se recusa a iniciar em produção no modo simulado.
+Há dois modos de pagamento com a mesma interface: **Stripe** e **simulado**. O simulado serve ao computador de quem desenvolve, ao CI e às publicações de teste, e também à produção enquanto o Stripe não estiver ligado.
 
 ### Atualização ao vivo
 
-- A mudança e o aviso (`pg_notify`) saem na mesma transação. Se ela for desfeita, nenhum aviso é enviado.
+- Um gatilho no banco envia o aviso (`pg_notify`) na mesma transação da mudança. Se ela for desfeita, nenhum aviso sai.
 - O navegador recebe os avisos por Server-Sent Events. Ao conectar, recebe o estado completo; depois, só as mudanças.
-- Cada instância do servidor mantém uma única conexão direta com o banco para ouvir os avisos e os distribui para os visitantes dela. As demais consultas usam o pool.
+- Cada instância do servidor mantém uma única conexão direta com o banco para ouvir os avisos e os distribui para as telas ligadas a ela. As demais consultas usam o pool.
 - A Vercel encerra a função aos 300 segundos, e o navegador reconecta sozinho.
-- Se o banco dormir, a conexão que ouve os avisos só é refeita quando um visitante ativo precisar. Sem isso, uma aba esquecida manteria o banco acordado.
+- O banco dorme após 5 minutos parado e derruba essa conexão. Ela é refeita enquanto houver alguma tela conectada e sem pausa.
 
 ## Simulador
 
 - São 300 compradores querendo 1 ou 2 assentos cada, com preferência pelas filas da frente e pelo centro. Eles chegam em 10 ondas de 30 pedidos simultâneos.
-- A mesma demanda roda duas vezes:
+- Cada execução começa liberando as vendas simuladas da anterior. A mesma demanda roda duas vezes, a partir dos mesmos assentos livres:
   1. **Sem proteção:** o código consulta se o assento está livre e depois grava, em uma tabela separada e sem chave única. É o erro comum que o projeto quer evitar.
   2. **Com a regra no banco:** usa, na sala do visitante, o mesmo código de reserva e venda das compras reais. O mapa se enche ao vivo.
 - Compradores simulados não passam pelo Stripe, e a tela informa isso.
-- Assentos que o visitante já reservou continuam dele. A tela sugere fazer esse teste.
-- Os resultados vêm de consultas ao que ficou gravado, não de contadores em memória.
+- Assentos que o visitante já reservou ou comprou continuam dele. A tela sugere fazer esse teste.
+- Cada tentativa fica gravada com resultado e duração, e os números da tela vêm de consultas a esses registros e aos ingressos.
 - Uma execução por vez em cada sala, com intervalo mínimo de 30 segundos.
 
 ## Dados
 
 | Tabela | Guarda |
 |---|---|
-| `rooms` | sala, quem criou e quando vence |
-| `seats` | assento, preço, estado, pedido e prazo da reserva |
-| `orders` | comprador, estado, valor e sessão de pagamento |
+| `rooms` | sala, quem criou, até quando vende e quando vence |
+| `seats` | assento, preço, estado, pedido e fim da reserva |
+| `orders` | comprador, origem, estado, valor, prazo e sessão de pagamento |
+| `order_seats` | assentos e preços de cada pedido |
 | `tickets` | ingresso e código, com chave única por sala e assento |
-| `stripe_events` | identificador de cada webhook já tratado |
-| `simulation_runs` | resultado medido de cada simulação |
+| `simulated_checkouts` | páginas de pagamento do modo simulado |
+| `simulation_runs` e `simulation_attempts` | execuções e cada tentativa, com resultado e duração |
 | `naive_tickets` | vendas da simulação sem proteção |
+| `live_usage` | segundos de atualização ao vivo por dia |
 
 - Valores em centavos, como número inteiro, sempre calculados no servidor.
 - Nenhum dado pessoal: o comprador é um identificador aleatório em um cookie assinado, válido por 24 horas.
-- Criar uma sala apaga até 20 salas vencidas. Não há tarefa agendada.
+- Criar uma sala apaga até 20 salas vencidas há mais de uma hora, exceto as que têm pagamento ou devolução em andamento. Não há tarefa agendada.
 
 ## Limites e proteção
 
-- **Vercel gratuita:** 360 GB-hora de memória por mês, ou 180 horas de instância com 2 GB. Com a pausa aos 10 minutos, são cerca de mil visitas por mês no pior caso, em que cada visitante ocupa uma instância sozinho.
+- **Vercel gratuita:** 360 GB-hora de memória por mês, para a conta inteira. O teto de 4 horas por dia limita a atualização ao vivo a cerca de 240 GB-hora e deixa folga para os outros sites da conta.
 - **Neon gratuito:** 100 horas de computação por mês, ou cerca de 400 horas acordado no menor tamanho.
-- No máximo 500 salas abertas. Acima disso, a tela pede para tentar mais tarde.
-- O firewall da Vercel limita, por IP, a criação de salas e o uso do simulador. O IP não é gravado no banco.
+- No máximo 2.000 salas abertas. Acima disso, a tela pede para tentar mais tarde.
+- O firewall da Vercel limita a criação de salas a 10 por IP a cada 10 minutos. O IP não é gravado no banco. O limite do simulador fica no próprio aplicativo.
 - Segredos só em variáveis de ambiente, com varredura no CI.
 
 ## Testes
 
-Com Postgres de verdade, em Docker no computador e como serviço no CI:
+Com Postgres de verdade:
 
 - 200 pedidos simultâneos pelo mesmo assento: exatamente um vence, em 20 repetições.
 - Pedidos simultâneos de 2 a 4 assentos que se sobrepõem: nenhum travamento e nenhum pedido pela metade.
 - Tentativa direta de gravar dois ingressos para o mesmo assento: o banco recusa.
-- Reserva vencida: outro comprador consegue pegar.
-- Mesmo webhook entregue cinco vezes: um só ingresso.
-- Pagamento que chega depois de o assento ser tomado: devolução e nenhum ingresso.
+- Reserva vencida: outro comprador consegue pegar, e o dono antigo consegue fazer novo pedido.
+- Mesma confirmação entregue cinco vezes, uma após a outra e ao mesmo tempo: um só ingresso por assento.
+- Pagamento que chega depois de um dos três assentos ser tomado: devolução inteira e nenhum ingresso.
+- Pagamento de pedido cancelado: devolução.
+- Devolução que falha na primeira vez: concluída na segunda, sem devolver duas vezes.
+- "Desistir" de uma página que acabou de ser paga: o pedido termina pago.
 - Assinatura de webhook inválida: recusada.
+- Limpeza de salas: preserva as que têm pagamento em andamento.
 
-No navegador, com Playwright e pagamento simulado:
+No navegador, com pagamento simulado:
 
 - Compra completa em inglês e em português.
 - Dois navegadores na mesma sala veem a mudança um do outro.
 - Simulador termina com zero assentos vendidos em dobro na coluna protegida.
 - Compra completa usando só o teclado, sem falhas sérias no axe.
 
-O CI roda tipos, lint, formatação, testes, build e varredura de segredos em cada pull request e em cada envio à `main`.
+O CI roda tipos, lint, formatação, testes, build, varredura de segredos e a subida por Docker em cada pull request e em cada envio à `main`.
 
 `docker compose up` sobe o aplicativo e o banco no modo simulado.
 
@@ -238,11 +241,11 @@ O CI roda tipos, lint, formatação, testes, build e varredura de segredos em ca
 
 A regra no Postgres foi escolhida por ser a mais simples de explicar e de testar.
 
-## Verificar primeiro
+## Verificado antes de construir
 
-1. **Avisos ao vivo no Neon.** Confirmar que um `pg_notify` enviado pelo pool chega à conexão direta. Se não chegar, consultar a cada segundo um número de versão da sala.
-2. **Stripe pela Vercel.** Confirmar que o ambiente de teste aceita reais e permite criar o webhook. O autor precisa assumir esse ambiente no mesmo dia, porque o Stripe apaga os que ninguém assume.
-3. **Região.** Função e banco em São Paulo. Se o plano gratuito não permitir, ambos em Washington.
+- **Avisos ao vivo no Neon (2026-12-23):** 20 de 20 avisos enviados pelo pool chegaram à conexão direta, com mediana de 27 ms e máximo de 70 ms. O aviso de uma transação desfeita não foi enviado.
+- **Região:** o Neon gratuito oferece São Paulo pela integração da Vercel.
+- **Falta verificar:** o ambiente de teste do Stripe criado pela Vercel precisa aceitar preços em reais e permitir criar o webhook. O autor precisa assumir esse ambiente, porque o Stripe apaga os que ninguém assume.
 
 ## Pronto quando
 
@@ -251,19 +254,3 @@ A regra no Postgres foi escolhida por ser a mais simples de explicar e de testar
 - Todos os testes passam no CI.
 - O README, em inglês com versão em português, explica o problema, as decisões, os limites conhecidos e como rodar.
 - O cartão do projeto está no portfólio, com imagens, nos dois idiomas.
-
-## Decisões
-
-Aprovado na conversa: a ideia da bilheteria, a regra no Postgres, o acesso sem cadastro, os dois idiomas, o Stripe em modo de teste e o Neon como banco.
-
-Escolhas deste desenho, para conferir na aprovação:
-
-- Nome "Plateia" e evento fictício "Noite no Cerrado".
-- Uma sala por visitante, em vez de um evento único para todos.
-- Comparação lado a lado com a versão sem proteção.
-- 96 assentos, até 4 por pedido, reserva de 10 minutos e 35 ao pagar.
-- Página de pagamento do próprio Stripe, com preços em reais.
-- Atualização por Server-Sent Events com avisos do Postgres.
-- Pagamento simulado fora de produção.
-
-Fica com quem constrói: identidade visual, organização das pastas, rotas, ferramenta de migração e textos finais, respeitando as regras acima.
