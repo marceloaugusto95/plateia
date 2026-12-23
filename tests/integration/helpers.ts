@@ -17,3 +17,11 @@ export function useCleanDatabase() {
     await getPool().end();
   });
 }
+
+/** Opening connections is slow. Without this, "simultaneous" requests would queue up behind it. */
+export async function warmUpPool() {
+  const { max } = getPool().options;
+  await Promise.all(
+    Array.from({ length: max }, () => sql("select pg_sleep(0.2)")),
+  );
+}

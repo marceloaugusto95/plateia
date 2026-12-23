@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DomainError } from "@/lib/errors";
 import { reserve, type Order } from "@/lib/orders";
+import { randomFrom } from "@/lib/random";
 import { createRoom } from "@/lib/rooms";
 import { SEAT_IDS } from "@/lib/seats";
-import { sql, useCleanDatabase } from "./helpers";
+import { sql, useCleanDatabase, warmUpPool } from "./helpers";
 
 type SeatRow = { seat_id: string; status: string; order_id: string | null };
 
@@ -36,15 +37,6 @@ function split(results: PromiseSettledResult<Order>[]) {
   return { orders, refusals };
 }
 
-/** Small deterministic generator, so that a failure can be repeated. */
-function randomFrom(seed: number) {
-  let state = seed;
-  return (limit: number) => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return state % limit;
-  };
-}
-
 describe("reserve", () => {
   useCleanDatabase();
 
@@ -73,6 +65,7 @@ describe("reserve", () => {
   });
 
   it("gives a seat to exactly one of 200 simultaneous buyers, 20 times in a row", async () => {
+    await warmUpPool();
     for (let round = 0; round < 20; round += 1) {
       const room = await createRoom(`host-${round}`);
       const { orders, refusals } = split(
@@ -101,6 +94,7 @@ describe("reserve", () => {
   }, 90_000);
 
   it("never leaves overlapping orders stuck or half done", async () => {
+    await warmUpPool();
     const room = await createRoom("ana");
     const random = randomFrom(7);
     const requests = Array.from({ length: 150 }, (_, n) => {
