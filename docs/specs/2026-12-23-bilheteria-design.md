@@ -1,7 +1,7 @@
 # Plateia: bilheteria com assentos ao vivo
 
 Data: 2026-12-23
-Estado: em construção, já com as correções de uma revisão independente
+Estado: construído. Este documento é o desenho que guiou a construção; o README descreve o resultado.
 
 ## Objetivo
 

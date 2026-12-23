@@ -1,0 +1,43 @@
+# The whole demo on one computer, with simulated payments.
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment: &environment
+      DATABASE_URL: postgres://postgres:postgres@db:5432/plateia_dev
+      DATABASE_URL_UNPOOLED: postgres://postgres:postgres@db:5432/plateia_dev
+      # Good enough for a local demo and nothing else.
+      SESSION_SECRET: change-me-change-me-change-me-change-me
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    build:
+      context: .
+      target: build
+    command: node scripts/migrate.ts
+    environment: *environment
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    ports:
+      - "127.0.0.1:54329:5432"
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: plateia_dev
+    configs:
+      - source: test-database
+        target: /docker-entrypoint-initdb.d/test-database.sql
+    healthcheck:
+      test: pg_isready --username postgres --host 127.0.0.1
+      interval: 1s
+      retries: 30
+
+configs:
+  test-database:
+    content: create database plateia_test;

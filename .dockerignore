@@ -1,0 +1,10 @@
+.env*
+.git
+.github
+.next
+.superpowers
+.vercel
+docs
+node_modules
+playwright-report
+test-results
