@@ -194,7 +194,7 @@ Há dois modos de pagamento com a mesma interface: **Stripe** e **simulado**. O 
 
 - Valores em centavos, como número inteiro, sempre calculados no servidor.
 - Nenhum dado pessoal: o comprador é um identificador aleatório em um cookie assinado, válido por 24 horas.
-- Criar uma sala apaga até 20 salas vencidas há mais de uma hora, exceto as que têm pagamento ou devolução em andamento. Não há tarefa agendada.
+- Criar uma sala apaga até 20 salas vencidas há mais de uma hora, exceto as que têm pagamento ou devolução em andamento, que ficam por até 3 dias. Não há tarefa agendada.
 
 ## Limites e proteção
 
